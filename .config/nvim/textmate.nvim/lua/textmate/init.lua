@@ -20,7 +20,7 @@ local DEFAULT_FILETYPES = {
 	css = "source.css",
 	html = "text.html.basic",
 	xml = "text.xml",
-	lua = "text.lua",
+	lua = "source.lua",
 }
 
 local state = {

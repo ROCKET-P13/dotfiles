@@ -22,9 +22,18 @@ local live_multi_grep = function(opts)
 				table.insert(args, pieces[1])
 			end
 
-			if pieces[2] then
-				table.insert(args, "-g")
-				table.insert(args, pieces[2])
+			-- Everything after the first double space: tokens starting with "-"
+			-- are passed to rg as flags, anything else is used as a glob.
+			-- e.g. "foo  --hidden *.{yml,yaml}"
+			for i = 2, #pieces do
+				for token in pieces[i]:gmatch("%S+") do
+					if token:sub(1, 1) == "-" then
+						table.insert(args, token)
+					else
+						table.insert(args, "-g")
+						table.insert(args, token)
+					end
+				end
 			end
 
 			---@diagnostic disable-next-line: deprecated

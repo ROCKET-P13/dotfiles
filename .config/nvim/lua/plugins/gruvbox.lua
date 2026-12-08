@@ -219,6 +219,7 @@ local M = {
 		vim.cmd("colorscheme gruvbox")
 		vim.cmd("hi SignColumn guibg=NONE cterm=NONE term=NONE")
 		vim.cmd("hi Normal guibg=NONE cterm=NONE term=NONE")
+		vim.api.nvim_set_hl(0, "CursorLineNr", { fg = "#ff9e64", bold = true })
 
 		-- Unused symbols arrive as diagnostics tagged Unnecessary, which Neovim's
 		-- underline handler paints with DiagnosticUnnecessary; a yellow undercurl

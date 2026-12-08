@@ -5,6 +5,8 @@
 
 const fs = require("fs");
 const path = require("path");
+const { patchFile } = require("./patch-csharp");
+const { patchFile: patchLua } = require("./patch-lua");
 
 const ROOT = __dirname;
 const OUT_DIR = path.join(ROOT, "grammars");
@@ -37,6 +39,16 @@ async function download(scopeName, entry) {
       failed += 1;
       console.error(`[fail] ${scopeName}: ${err.message}`);
     }
+  }
+  const csharp = path.join(OUT_DIR, "csharp.tmLanguage");
+  if (fs.existsSync(csharp)) {
+    patchFile(csharp);
+    console.log("[ok]   patched csharp.tmLanguage for split generic members");
+  }
+  const lua = path.join(OUT_DIR, "lua.tmLanguage.json");
+  if (fs.existsSync(lua)) {
+    patchLua(lua);
+    console.log("[ok]   patched lua.tmLanguage.json for punctuation scopes");
   }
   console.log(`Fetched ${ok}/${entries.length} grammars (${failed} failed).`);
   // A total failure (e.g. no network) is worth a non-zero exit so the user notices.

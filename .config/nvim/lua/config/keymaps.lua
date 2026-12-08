@@ -22,3 +22,25 @@ vim.keymap.set("n", "<leader>cp", function()
   vim.fn.setreg("+", path)
   vim.notify("Copied: " .. path, vim.log.levels.INFO)
 end, { desc = "Copy project-relative path to clipboard" })
+
+-- `gx` opens the path under the cursor. This opens the buffer's own file,
+-- which macOS `open` (via vim.ui.open) hands to the default browser.
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "html",
+  callback = function(event)
+    vim.keymap.set("n", "<leader>ob", function()
+      local path = vim.api.nvim_buf_get_name(event.buf)
+      if path == "" then
+        vim.notify("Save the file before opening it in a browser", vim.log.levels.WARN)
+        return
+      end
+      if vim.bo[event.buf].modified then
+        vim.notify("Opening the saved file; the buffer has unsaved changes", vim.log.levels.WARN)
+      end
+      local _, err = vim.ui.open(path)
+      if err then
+        vim.notify(err, vim.log.levels.ERROR)
+      end
+    end, { buffer = event.buf, desc = "Open file in browser" })
+  end,
+})

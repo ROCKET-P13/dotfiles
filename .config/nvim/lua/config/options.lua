@@ -3,7 +3,6 @@ vim.opt.relativenumber = true
 
 vim.opt.cursorline = true
 vim.opt.cursorlineopt = "number"
-vim.api.nvim_set_hl(0, "CursorLineNr", { fg = "#ff9e64", bold = true })
 
 vim.opt.startofline = true
 
@@ -90,7 +89,7 @@ keymap("n", "<leader>d", [[:lua require('goto-preview').goto_preview_definition(
 keymap("n", "<leader>t", [[:lua require('goto-preview').goto_preview_type_definition()<CR>]], {})
 keymap("n", "<leader>i", [[:lua require('goto-preview').goto_preview_implementation()<CR>]], {})
 keymap("n", "<leader>D", [[:lua require('goto-preview').goto_preview_declaration()<CR>]], {})
-keymap("n", "<Esc>", [[:lua require('goto-preview').close_all_win()<CR>]], {})
+keymap("n", "<Esc>", [[<cmd>lua require('goto-preview').close_all_win()<CR>]], {})
 keymap("n", "<leader>r", [[:lua require('goto-preview').goto_preview_references()<CR>]], {})
 
 local esc = vim.api.nvim_replace_termcodes("<Esc>", true, true, true)

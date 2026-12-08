@@ -59,11 +59,36 @@ local M = {
 						},
 					},
 				},
-				lualine_x = { "diagnostics", "fileformat", "filetype" },
+				lualine_x = {
+					-- cmdheight=0 hides Neovim's "recording @q" message, and
+					-- blink.cmp disables completion while a macro records.
+					{
+						function()
+							return "● REC @" .. vim.fn.reg_recording()
+						end,
+						cond = function()
+							return vim.fn.reg_recording() ~= ""
+						end,
+						color = { fg = "#282828", bg = "#fb4934", gui = "bold" },
+					},
+					"diagnostics",
+					"fileformat",
+					"filetype",
+				},
 			},
 			inactive_sections = {
 				lualine_c = {},
 			},
+		})
+
+		-- reg_recording() is still set during RecordingLeave, so refresh on the
+		-- next tick to drop the indicator.
+		vim.api.nvim_create_autocmd({ "RecordingEnter", "RecordingLeave" }, {
+			callback = function()
+				vim.schedule(function()
+					require("lualine").refresh()
+				end)
+			end,
 		})
 
 		vim.keymap.set("n", "<C-Right>", function()

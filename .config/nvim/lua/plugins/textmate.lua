@@ -1,9 +1,9 @@
 -- Custom local plugin: VSCode TextMate grammar highlighting via the real
 -- vscode-textmate + vscode-oniguruma libraries. Token colors are resolved from
 -- the bundled VSCode gruvbox theme (jdinhify/vscode-theme-gruvbox v1.29.1), so
--- highlighting matches VSCode rather than the Neovim colorscheme. Replaces
--- treesitter highlighting on the configured filetypes (treesitter stays active
--- for everything else, indentation, and incremental selection).
+-- highlighting matches VSCode rather than the Neovim colorscheme. Treesitter
+-- highlighting is disabled everywhere (see treesitter.lua); parsers are still
+-- used for autotag, ts-comments, and incremental selection.
 return {
 	dir = vim.fn.stdpath("config") .. "/textmate.nvim",
 	name = "textmate.nvim",
@@ -24,6 +24,7 @@ return {
 		"css",
 		"html",
 		"xml",
+		"lua",
 	},
 	-- Installs the Node tokenizer deps and downloads grammar files.
 	-- Re-run manually with `:Lazy build textmate.nvim`.

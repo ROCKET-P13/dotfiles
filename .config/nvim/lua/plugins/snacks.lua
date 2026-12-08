@@ -396,7 +396,7 @@ return {
 			desc = "Grep Open Buffers",
 		},
 		{
-			"<leader>sg",
+			"<leader>sG",
 			function()
 				Snacks.picker.grep()
 			end,
@@ -431,13 +431,6 @@ return {
 				Snacks.picker.autocmds()
 			end,
 			desc = "Autocmds",
-		},
-		{
-			"<leader>sb",
-			function()
-				Snacks.picker.lines()
-			end,
-			desc = "Buffer Lines",
 		},
 		{
 			"<leader>sc",

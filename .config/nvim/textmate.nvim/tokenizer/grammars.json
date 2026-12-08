@@ -39,12 +39,16 @@
     "file": "html.tmLanguage.json",
     "url": "https://raw.githubusercontent.com/microsoft/vscode/main/extensions/html/syntaxes/html.tmLanguage.json"
   },
-  "source.css":{
+  "source.css": {
     "file": "css.tmLanguage.json",
     "url": "https://raw.githubusercontent.com/microsoft/vscode/main/extensions/css/syntaxes/css.tmLanguage.json"
   },
   "text.xml": {
     "file": "xml.tmLanguage.json",
     "url": "https://raw.githubusercontent.com/microsoft/vscode/main/extensions/xml/syntaxes/xml.tmLanguage.json"
+  },
+  "source.lua": {
+    "file": "lua.tmLanguage.json",
+    "url": "https://raw.githubusercontent.com/microsoft/vscode/main/extensions/lua/syntaxes/lua.tmLanguage.json"
   }
 }

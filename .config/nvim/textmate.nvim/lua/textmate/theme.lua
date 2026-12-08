@@ -40,15 +40,18 @@ end
 --- @return string|nil
 function M.group(color_index, style)
 	style = style or 0
-	local fg = hex_for(color_index)
-	if not fg and style == 0 then
-		return nil
+	-- Numeric key (style is 4 bits) avoids building a string per token. `false`
+	-- caches "nothing to paint" so repeats skip the color-map lookup too.
+	local key = color_index * 16 + style
+	local cached = group_cache[key]
+	if cached ~= nil then
+		return cached or nil
 	end
 
-	local key = color_index .. ":" .. style
-	local cached = group_cache[key]
-	if cached then
-		return cached
+	local fg = hex_for(color_index)
+	if not fg and style == 0 then
+		group_cache[key] = false
+		return nil
 	end
 
 	local name = string.format("TextMateTM_%d_%d", color_index, style)

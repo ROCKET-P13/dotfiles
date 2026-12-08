@@ -10,10 +10,6 @@ local M = {
 			"nvim-telescope/telescope-frecency.nvim",
 			version = "*",
 		},
-		{
-			"nvim-telescope/telescope-fzf-native.nvim",
-			build = "cmake -S. -Bbuild -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release --target install",
-		},
 	},
 	config = function()
 		local actions = require("telescope.actions")
@@ -31,26 +27,25 @@ local M = {
 					},
 				},
 				sorting_strategy = "ascending",
-				shorter_path = true,
 				initial_mode = "insert",
 				selection_strategy = "reset",
 				color_devicons = true,
 				previewer = false,
-			},
-			mappings = {
-				n = {
-					["<esc>"] = actions.close,
-					["q"] = actions.close,
-					["<C-q>"] = function(prompt_bufnr)
-						actions.smart_send_to_qflist(prompt_bufnr)
-						actions.open_qflist(prompt_bufnr)
-					end,
-				},
-				i = {
-					["<C-q>"] = function(prompt_bufnr)
-						actions.smart_send_to_qflist(prompt_bufnr)
-						actions.open_qflist(prompt_bufnr)
-					end,
+				mappings = {
+					n = {
+						["<esc>"] = actions.close,
+						["q"] = actions.close,
+						["<C-q>"] = function(prompt_bufnr)
+							actions.smart_send_to_qflist(prompt_bufnr)
+							actions.open_qflist(prompt_bufnr)
+						end,
+					},
+					i = {
+						["<C-q>"] = function(prompt_bufnr)
+							actions.smart_send_to_qflist(prompt_bufnr)
+							actions.open_qflist(prompt_bufnr)
+						end,
+					},
 				},
 			},
 			pickers = {

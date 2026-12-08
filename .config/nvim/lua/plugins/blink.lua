@@ -27,49 +27,6 @@ local M = {
 			return ok and sig_trigger.context ~= nil
 		end
 
-		-- Decides whether a `{` at `end_col` (1-based, the index of the `{`
-		-- itself) opens an object literal or a code block. Object literals sit
-		-- in expression position: preceded by `=`, `(`, `,`, `[`, `:`, `?`, or
-		-- an expression-yielding keyword (`return`, `await`, `new`, ...).
-		-- Everything else (`)`, `else`, `try`, `do`, `=>`, statement starts) is
-		-- a block and stays enabled. Used to suppress completions only on
-		-- object-key typing, not inside function bodies.
-		local function is_object_brace(line, end_col)
-			local j = end_col
-			while j >= 1 and (line:sub(j, j) == " " or line:sub(j, j) == "\t") do
-				j = j - 1
-			end
-			local prev = line:sub(j, j)
-			if j == 0 or prev == "=" or prev == "(" or prev == "," or prev == "[" or prev == ":" or prev == "?" then
-				return true
-			end
-			if prev:match("[%w_$]") then
-				local wj = j
-				while wj >= 1 and line:sub(wj, wj):match("[%w_$]") do
-					wj = wj - 1
-				end
-				local word = line:sub(wj + 1, j)
-				return vim.tbl_contains({
-					"return",
-					"typeof",
-					"void",
-					"delete",
-					"in",
-					"of",
-					"await",
-					"yield",
-					"throw",
-					"new",
-					"and",
-					"or",
-					"not",
-					"is",
-					"as",
-				}, word)
-			end
-			return false
-		end
-
 		-- Parses the line text before the cursor and returns the top of the
 		-- context stack, or nil when the stack is empty (cursor in plain code).
 		-- Stack entries carry one of: `delim` (inside a quoted string), `interp`
@@ -144,21 +101,8 @@ local M = {
 						stack[#stack + 1] = { delim = ch }
 						i = i + 1
 					elseif ch == "{" then
-						stack[#stack + 1] =
-							{ brace = true, object = is_object_brace(before, i - 1), content = "", colon = false }
+						stack[#stack + 1] = { brace = true }
 						i = i + 1
-					elseif top.object then
-						if ch == "," then
-							top.content = ""
-							top.colon = false
-							i = i + 1
-						elseif ch == ":" then
-							top.colon = true
-							i = i + 1
-						else
-							top.content = top.content .. ch
-							i = i + 1
-						end
 					else
 						i = i + 1
 					end
@@ -169,8 +113,7 @@ local M = {
 					stack[#stack + 1] = { bracket = true, content = "" }
 					i = i + 1
 				elseif ch == "{" then
-					stack[#stack + 1] =
-						{ brace = true, object = is_object_brace(before, i - 1), content = "", colon = false }
+					stack[#stack + 1] = { brace = true }
 					i = i + 1
 				elseif ch == "(" then
 					local j = i - 1
@@ -270,29 +213,6 @@ local M = {
 			return before:match("</?([%w.]*)$")
 		end
 
-		-- `{expr}` in `<Foo prop={expr}>` is an expression, not an object key.
-		-- Nested objects (`style={{ color }}`) still count as object keys.
-		local function jsx_expression_value()
-			if not jsx_filetype() then
-				return false
-			end
-			local ok, node = pcall(vim.treesitter.get_node)
-			if not ok or not node then
-				return false
-			end
-			while node do
-				local kind = node:type()
-				if kind == "object" or kind == "object_type" or kind == "object_pattern" then
-					return false
-				end
-				if kind == "jsx_expression" then
-					return true
-				end
-				node = node:parent()
-			end
-			return false
-		end
-
 		require("blink.cmp").setup({
 			-- Enter accepts the selected suggestion (falls back to a newline
 			-- when no menu is visible). Esc dismisses the menu and leaves insert
@@ -333,13 +253,8 @@ local M = {
 					if not tailwind_attached() then
 						disabled = true
 					end
-				else
-					disabled = top ~= nil
-						and (
-							top.delim ~= nil
-							or (top.bracket ~= nil and top.content:match("^%s*%d*$") ~= nil)
-							or (top.brace ~= nil and top.object and not top.colon and not jsx_expression_value())
-						)
+				elseif top ~= nil and top.bracket ~= nil and top.content:match("^%s*%d*$") ~= nil then
+					disabled = true
 				end
 				return not disabled
 			end,
@@ -513,6 +428,45 @@ local M = {
 		-- up lazily inside `blink.cmp.setup`) prevents the window from opening
 		-- while `trigger.context` still gets populated.
 		require("blink.cmp.signature.window").open_with_signature_help = function() end
+
+		-- roslyn_ls "complex edit" items (override/partial method completions)
+		-- apply a no-op textEdit (`Con` -> `Con`) and then run
+		-- `roslyn.client.completionComplexEdit`, which inserts the rest of the
+		-- method at a column computed against the *original* line. Auto-brackets
+		-- would append `()` first, shifting the text so the command's insert lands
+		-- inside the parens (`Con(figure() {...})`). Skip brackets for those items.
+		local brackets = require("blink.cmp.completion.brackets")
+		local add_brackets = brackets.add_brackets
+		brackets.add_brackets = function(ctx, filetype, item)
+			if item.command and item.command.command == "roslyn.client.completionComplexEdit" then
+				return "skipped", item.textEdit, 0
+			end
+			return add_brackets(ctx, filetype, item)
+		end
+
+		-- Items without a textEdit (e.g. ts_ls `#myProperty` after `this.#my`)
+		-- get their range guessed from the keyword, which excludes punctuation
+		-- like `#`. The label is inserted over `my` only, leaving `this.##myProperty`.
+		-- When the inserted text starts with non-word chars that already sit
+		-- right before the guessed range, widen the range to swallow them.
+		local text_edits = require("blink.cmp.lib.text_edits")
+		local guess = text_edits.guess
+		text_edits.guess = function(item)
+			local edit = guess(item)
+			local prefix = edit.newText and edit.newText:match("^[^%w_]+") or nil
+			if prefix then
+				local line = vim.api.nvim_buf_get_lines(0, edit.range.start.line, edit.range.start.line + 1, false)[1]
+					or ""
+				local start = edit.range.start.character
+				for k = math.min(#prefix, start), 1, -1 do
+					if line:sub(start - k + 1, start) == prefix:sub(1, k) then
+						edit.range.start.character = start - k
+						break
+					end
+				end
+			end
+			return edit
+		end
 	end,
 }
 

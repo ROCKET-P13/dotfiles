@@ -42,31 +42,46 @@ function M.setup(opts)
 end
 
 -- Repaint the changed line range [start, stop). `tokens[i]` holds the tokens for
--- line `start + i - 1`. Only this window's extmarks are cleared; highlights on
--- lines outside it are left untouched.
+-- line `start + i - 1` as a flat { s, e, c, y, s, e, c, y, ... } array. Only
+-- this window's extmarks are cleared; highlights on lines outside it are left
+-- untouched.
 local function paint_range(buf, ns, start, stop, tokens)
 	if not vim.api.nvim_buf_is_valid(buf) then
 		return
 	end
 	vim.api.nvim_buf_clear_namespace(buf, ns, start, stop)
+	local set_extmark = vim.api.nvim_buf_set_extmark
+	local group_for = theme.group
+	local line_count = vim.api.nvim_buf_line_count(buf)
+	-- One options table reused for every token; the API copies it per call.
+	-- Above treesitter's default extmark priority (100) so our highlight wins
+	-- even if treesitter remains active on the buffer.
+	-- end_right_gravity: characters typed at a token's end extend its
+	-- highlight (e.g. typing "con" stays the identifier color) instead of
+	-- rendering uncolored until the next re-tokenize reclassifies it.
+	-- strict = false clamps a column past the end of the line instead of
+	-- raising, in case the line shrank between request and paint.
+	local opts = {
+		end_col = 0,
+		hl_group = "",
+		priority = 200,
+		end_right_gravity = true,
+		strict = false,
+	}
 	for i, line_tokens in ipairs(tokens) do
 		local lnum = start + i - 1
-		for _, tok in ipairs(line_tokens) do
-			local group = theme.group(tok.c, tok.y)
-			if group and tok.e > tok.s then
-				-- Buffer may have shrunk under us between request and paint;
-				-- a bad range raises, so swallow it and let the next pass fix it.
-				-- Above treesitter's default extmark priority (100) so our
-				-- highlight wins even if treesitter remains active on the buffer.
-				-- end_right_gravity: characters typed at a token's end extend its
-				-- highlight (e.g. typing "con" stays the identifier color) instead
-				-- of rendering uncolored until the next re-tokenize reclassifies it.
-				pcall(vim.api.nvim_buf_set_extmark, buf, ns, lnum, tok.s, {
-					end_col = tok.e,
-					hl_group = group,
-					priority = 200,
-					end_right_gravity = true,
-				})
+		if lnum >= line_count then
+			break
+		end
+		for k = 1, #line_tokens, 4 do
+			local s, e = line_tokens[k], line_tokens[k + 1]
+			if e > s then
+				local group = group_for(line_tokens[k + 2], line_tokens[k + 3])
+				if group then
+					opts.end_col = e
+					opts.hl_group = group
+					set_extmark(buf, ns, lnum, s, opts)
+				end
 			end
 		end
 	end

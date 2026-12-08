@@ -9,7 +9,7 @@ local function new()
 		job = nil,
 		next_id = 0,
 		pending = {}, -- id -> callback(err, result)
-		stdout_buf = "",
+		partial = {}, -- pieces of the current, not yet newline-terminated line
 		ready = false,
 		on_ready = {},
 		color_map = nil, -- populated from the tokenizer "ready" message
@@ -52,19 +52,25 @@ function Client:start(opts)
 end
 
 function Client:_on_stdout(data)
-	-- jobstart splits on newlines; the last element is a partial line.
-	self.stdout_buf = self.stdout_buf .. table.concat(data, "\n")
-	while true do
-		local nl = self.stdout_buf:find("\n", 1, true)
-		if not nl then
-			break
-		end
-		local line = self.stdout_buf:sub(1, nl - 1)
-		self.stdout_buf = self.stdout_buf:sub(nl + 1)
-		if line ~= "" then
-			self:_handle_line(line)
+	-- jobstart splits on newlines: data[1] continues the current line,
+	-- data[2..n-1] are whole lines, and data[n] starts the next partial one.
+	-- Pieces are joined once per line; appending each chunk to one growing
+	-- string would be quadratic for a multi-MB full-buffer response.
+	local partial = self.partial
+	partial[#partial + 1] = data[1]
+	if #data == 1 then
+		return
+	end
+	local first = table.concat(partial)
+	if first ~= "" then
+		self:_handle_line(first)
+	end
+	for i = 2, #data - 1 do
+		if data[i] ~= "" then
+			self:_handle_line(data[i])
 		end
 	end
+	self.partial = { data[#data] }
 end
 
 function Client:_handle_line(line)

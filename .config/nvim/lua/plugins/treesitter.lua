@@ -15,7 +15,6 @@ local M = {
 			"javascript",
 			"typescript",
 			"tsx",
-			"jsx",
 			"c",
 			"c_sharp",
 			"lua",
@@ -38,6 +37,28 @@ local M = {
 		end
 		if #missing > 0 then
 			ts.install(missing)
+		end
+
+		-- Treesitter never highlights; textmate.nvim owns highlighting. Neovim's
+		-- own ftplugins (lua, markdown, help, query) call vim.treesitter.start(),
+		-- so stop it after FileType. Scheduled so it runs after the ftplugin
+		-- regardless of autocmd order. stop() only re-fires the `syntaxset`
+		-- FileType group, not ftplugins, so this cannot loop.
+		local function stop_ts_highlight(buf)
+			if vim.api.nvim_buf_is_valid(buf) and vim.treesitter.highlighter.active[buf] then
+				vim.treesitter.stop(buf)
+			end
+		end
+		vim.api.nvim_create_autocmd("FileType", {
+			group = vim.api.nvim_create_augroup("no-ts-highlight", { clear = true }),
+			callback = function(args)
+				vim.schedule(function()
+					stop_ts_highlight(args.buf)
+				end)
+			end,
+		})
+		for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+			stop_ts_highlight(buf)
 		end
 
 		-- nvim-ts-autotag now exposes its own setup() and no longer relies on

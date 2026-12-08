@@ -16,7 +16,7 @@ local M = {
 				cs = { "csharpier" },
 			},
 			format_on_save = function(bufnr)
-				local disabled = { html = true, xml = true, json = true, jsonc = true }
+				local disabled = { html = true, xml = true, json = true, jsonc = true, css = true }
 				if disabled[vim.bo[bufnr].filetype] then
 					return nil
 				end
