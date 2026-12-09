@@ -12,53 +12,44 @@
 //
 // This adds a member rule that starts when a type's `<` is still unclosed at
 // end of line, and finishes it as a method, property, or field once the `>`
-// arrives. Idempotent: fetch-grammars.js runs it after every download.
+// arrives.
+//
+// A tuple return type that csharpier wraps fails the same way:
+//
+//     internal static (
+//         int quantityToCoverDemand,
+//         int quantityToOrder
+//     ) CalculateQuantityToOrder(...)
+//
+// so a second rule does the same for a tuple whose `(` is unclosed at end of
+// line. Idempotent per rule: fetch-grammars.js runs it after every download.
 
 const fs = require("fs");
 
-const MARKER = "method-declaration-split-generic";
-
-const INCLUDE = `          <dict>
+const include = (marker) => `          <dict>
             <key>include</key>
-            <string>#${MARKER}</string>
+            <string>#${marker}</string>
           </dict>
 `;
 
-const RULE = `      <key>${MARKER}</key>
+// Shared shape of both rules: `begin` opens the split type, the body colors
+// its contents with `bodyInclude`, and a `close` token followed by a name
+// finishes it as a method, property, or field.
+const rule = ({ marker, begin, close, closeScope, bodyInclude }) => `      <key>${marker}</key>
       <dict>
-        <key>begin</key>
-        <string>(@?[_[:alpha:]][_[:alnum:]]*(?:\\s*\\.\\s*@?[_[:alpha:]][_[:alnum:]]*)*)\\s*(&lt;)(?!(?:[^&lt;&gt;]|&lt;(?:[^&lt;&gt;]|&lt;(?:[^&lt;&gt;]|&lt;[^&lt;&gt;]*&gt;)*&gt;)*&gt;)*&gt;)</string>
-        <key>beginCaptures</key>
-        <dict>
-          <key>1</key>
-          <dict>
-            <key>patterns</key>
-            <array>
-              <dict>
-                <key>include</key>
-                <string>#type</string>
-              </dict>
-            </array>
-          </dict>
-          <key>2</key>
-          <dict>
-            <key>name</key>
-            <string>punctuation.definition.typeparameters.begin.cs</string>
-          </dict>
-        </dict>
-        <key>end</key>
+${begin}        <key>end</key>
         <string>(?&lt;=})|(?=;)</string>
         <key>patterns</key>
         <array>
           <dict>
             <key>begin</key>
-            <string>(&gt;)\\s*(@?[_[:alpha:]][_[:alnum:]]*)\\s*(&lt;[^&lt;&gt;]*&gt;)?\\s*(?=\\()</string>
+            <string>(${close})\\s*(@?[_[:alpha:]][_[:alnum:]]*)\\s*(&lt;[^&lt;&gt;]*&gt;)?\\s*(?=\\()</string>
             <key>beginCaptures</key>
             <dict>
               <key>1</key>
               <dict>
                 <key>name</key>
-                <string>punctuation.definition.typeparameters.end.cs</string>
+                <string>${closeScope}</string>
               </dict>
               <key>2</key>
               <dict>
@@ -104,13 +95,13 @@ const RULE = `      <key>${MARKER}</key>
           </dict>
           <dict>
             <key>begin</key>
-            <string>(&gt;)\\s*(@?[_[:alpha:]][_[:alnum:]]*)\\s*(?=\\{|=>)</string>
+            <string>(${close})\\s*(@?[_[:alpha:]][_[:alnum:]]*)\\s*(?=\\{|=>)</string>
             <key>beginCaptures</key>
             <dict>
               <key>1</key>
               <dict>
                 <key>name</key>
-                <string>punctuation.definition.typeparameters.end.cs</string>
+                <string>${closeScope}</string>
               </dict>
               <key>2</key>
               <dict>
@@ -142,13 +133,13 @@ const RULE = `      <key>${MARKER}</key>
           </dict>
           <dict>
             <key>begin</key>
-            <string>(&gt;)\\s*(@?[_[:alpha:]][_[:alnum:]]*)\\s*(?=,|;|=)</string>
+            <string>(${close})\\s*(@?[_[:alpha:]][_[:alnum:]]*)\\s*(?=,|;|=)</string>
             <key>beginCaptures</key>
             <dict>
               <key>1</key>
               <dict>
                 <key>name</key>
-                <string>punctuation.definition.typeparameters.end.cs</string>
+                <string>${closeScope}</string>
               </dict>
               <key>2</key>
               <dict>
@@ -190,7 +181,7 @@ const RULE = `      <key>${MARKER}</key>
           </dict>
           <dict>
             <key>include</key>
-            <string>#type</string>
+            <string>#${bodyInclude}</string>
           </dict>
           <dict>
             <key>include</key>
@@ -200,43 +191,98 @@ const RULE = `      <key>${MARKER}</key>
       </dict>
 `;
 
+const RULES = [
+  {
+    marker: "method-declaration-split-generic",
+    // A (possibly dotted) type name, then a `<` not closed on this line.
+    begin: `        <key>begin</key>
+        <string>(@?[_[:alpha:]][_[:alnum:]]*(?:\\s*\\.\\s*@?[_[:alpha:]][_[:alnum:]]*)*)\\s*(&lt;)(?!(?:[^&lt;&gt;]|&lt;(?:[^&lt;&gt;]|&lt;(?:[^&lt;&gt;]|&lt;[^&lt;&gt;]*&gt;)*&gt;)*&gt;)*&gt;)</string>
+        <key>beginCaptures</key>
+        <dict>
+          <key>1</key>
+          <dict>
+            <key>patterns</key>
+            <array>
+              <dict>
+                <key>include</key>
+                <string>#type</string>
+              </dict>
+            </array>
+          </dict>
+          <key>2</key>
+          <dict>
+            <key>name</key>
+            <string>punctuation.definition.typeparameters.begin.cs</string>
+          </dict>
+        </dict>
+`,
+    close: "&gt;",
+    closeScope: "punctuation.definition.typeparameters.end.cs",
+    bodyInclude: "type",
+  },
+  {
+    marker: "method-declaration-split-tuple",
+    // A tuple type's `(` not closed on this line. Only reached at the start of
+    // a member: constructors, methods, and attributes match earlier on the line.
+    begin: `        <key>begin</key>
+        <string>(?&lt;=^|\\s)(\\()(?!(?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\))</string>
+        <key>beginCaptures</key>
+        <dict>
+          <key>1</key>
+          <dict>
+            <key>name</key>
+            <string>punctuation.parenthesis.open.cs</string>
+          </dict>
+        </dict>
+`,
+    close: "\\)",
+    closeScope: "punctuation.parenthesis.close.cs",
+    bodyInclude: "tuple-element",
+  },
+];
+
 const METHOD_INCLUDE = `          <dict>
             <key>include</key>
             <string>#method-declaration</string>
           </dict>
 `;
 
-function insertBeforeMethod(text, before) {
-  const anchor = before + METHOD_INCLUDE;
-  const at = text.indexOf(anchor);
+// Inserts `inc` directly before the `#method-declaration` include that follows
+// `before`, so it lands after any rules already inserted there.
+function insertBeforeMethod(text, before, inc) {
+  const at = text.indexOf(before);
   if (at === -1) {
     throw new Error("csharp grammar anchor not found:\n" + before);
   }
-  return text.slice(0, at + before.length) + INCLUDE + text.slice(at + before.length);
+  const m = text.indexOf(METHOD_INCLUDE, at + before.length);
+  if (m === -1) {
+    throw new Error("csharp grammar #method-declaration include not found after:\n" + before);
+  }
+  return text.slice(0, m) + inc + text.slice(m);
 }
 
 function patch(text) {
-  if (text.includes(MARKER)) {
-    return text;
-  }
-  text = insertBeforeMethod(
-    text,
-    `            <string>#conversion-operator-declaration</string>
+  for (const r of RULES) {
+    if (text.includes(`<key>${r.marker}</key>`)) {
+      continue;
+    }
+    for (const member of ["conversion-operator-declaration", "indexer-declaration"]) {
+      text = insertBeforeMethod(
+        text,
+        `            <string>#${member}</string>
           </dict>
 `,
-  );
-  text = insertBeforeMethod(
-    text,
-    `            <string>#indexer-declaration</string>
-          </dict>
-`,
-  );
-  const repo = "      <key>method-declaration</key>";
-  const at = text.indexOf(repo);
-  if (at === -1) {
-    throw new Error("csharp grammar method-declaration repository key not found");
+        include(r.marker),
+      );
+    }
+    const repo = "      <key>method-declaration</key>";
+    const at = text.indexOf(repo);
+    if (at === -1) {
+      throw new Error("csharp grammar method-declaration repository key not found");
+    }
+    text = text.slice(0, at) + rule(r) + text.slice(at);
   }
-  return text.slice(0, at) + RULE + text.slice(at);
+  return text;
 }
 
 function patchFile(filePath) {

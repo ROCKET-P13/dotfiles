@@ -2,3 +2,6 @@ WRN 2026-10-22T06:54:57.685 ?.62231    server_start:197: Failed to start server:
 WRN 2026-10-22T06:56:51.978 ?.63951    server_start:197: Failed to start server: operation not permitted: /var/folders/yf/w6b9qd2x09j9vj2rq_32t9qnsvhsd6/T/nvim.lvenceslau/iwPvQ5/nvim.63951.0
 WRN 2026-10-22T06:59:21.610 ?.66064    server_start:197: Failed to start server: operation not permitted: /var/folders/yf/w6b9qd2x09j9vj2rq_32t9qnsvhsd6/T/nvim.lvenceslau/9EDQXp/nvim.66064.0
 WRN 2026-10-22T06:59:49.331 ?.66718    server_start:197: Failed to start server: operation not permitted: /var/folders/yf/w6b9qd2x09j9vj2rq_32t9qnsvhsd6/T/nvim.lvenceslau/Ni7pX7/nvim.66718.0
+WRN 2026-11-04T11:07:58.051 ?.7456     server_start:197: Failed to start server: operation not permitted: /var/folders/r5/dklgnbkd3xl2lcgvrxfgjz1c0000gp/T/nvim.lvenceslau/tvQD1v/nvim.7456.0
+WRN 2026-11-13T07:37:34.311 ?.20110    server_start:197: Failed to start server: operation not permitted: /var/folders/r5/dklgnbkd3xl2lcgvrxfgjz1c0000gp/T/nvim.lvenceslau/ZQjDR4/nvim.20110.0
+WRN 2026-11-16T08:56:23.657 ?.38839    server_start:197: Failed to start server: operation not permitted: /var/folders/r5/dklgnbkd3xl2lcgvrxfgjz1c0000gp/T/nvim.lvenceslau/1Toqgg/nvim.38839.0
